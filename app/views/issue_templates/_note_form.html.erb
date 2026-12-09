@@ -49,4 +49,22 @@
   }
 
   window.noteTemplateNS ||= new NOTE_TEMPLATE(noteTemplateConfig)
+
+  // Tap/click the preview icon to toggle the template preview (hover doesn't work on phones)
+  if (!window.noteTemplatePreviewBound) {
+    window.noteTemplatePreviewBound = true
+    document.addEventListener('click', (event) => {
+      const icon = event.target.closest('.filtered_templates_list a.template_tooltip')
+      const openWrappers = document.querySelectorAll('.filtered_templates_list .template_tooltip_wrapper.open')
+      if (icon) {
+        event.preventDefault()
+        const wrapper = icon.closest('.template_tooltip_wrapper')
+        const wasOpen = wrapper.classList.contains('open')
+        openWrappers.forEach((w) => w.classList.remove('open'))
+        if (!wasOpen) wrapper.classList.add('open')
+      } else {
+        openWrappers.forEach((w) => w.classList.remove('open'))
+      }
+    })
+  }
 </script>
