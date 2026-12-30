@@ -1,5 +1,11 @@
 ## Changelog
 
+### 2026.12.2
+
+* Security: Creating, changing and deleting global issue and note templates needs an administrator.
+* Security: Loading, copying or changing another project's template needs the permission in that project. The list of selectable fields does too.
+* Security: Related links must be web addresses. Older ones that aren't are no longer shown as links.
+
 ### 1.2.0
 
 Bugfixes and assets management improvements. Many thanks to each of you for your contributions.
