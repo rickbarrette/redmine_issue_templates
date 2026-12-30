@@ -44,6 +44,14 @@ class IssueTemplate < (defined?(ApplicationRecord) == 'constant' ? ApplicationRe
   end
 
   # return projects that use this template
+  # Whether the user may load the template into an issue: in its own project, or in a subproject it's shared with
+  def loadable?(user)
+    return true if user.allowed_to?(:show_issue_templates, project)
+    return false unless enabled? && enabled_sharing?
+
+    Project.where(id: used_projects.pluck(:project_id)).any? { |child| user.allowed_to?(:show_issue_templates, child) }
+  end
+
   def used_projects
     return [] unless enabled_sharing
 

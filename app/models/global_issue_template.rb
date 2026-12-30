@@ -33,6 +33,15 @@ class GlobalIssueTemplate < (defined?(ApplicationRecord) == 'constant' ? Applica
   end
   Config.freeze
 
+  # Whether the user may load the template into an issue: in a project it's for (any, with all_projects)
+  def loadable?(user, all_projects: false)
+    return true if user.admin?
+    return false unless enabled?
+    return user.allowed_to?(:show_issue_templates, nil, global: true) if all_projects
+
+    projects.any? { |project| user.allowed_to?(:show_issue_templates, project) }
+  end
+
   #
   # In case set is_default and updated, others are also updated.
   #

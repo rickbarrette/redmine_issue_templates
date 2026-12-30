@@ -56,6 +56,13 @@ module ProjectTemplatesCommon
     raise NotImplementedError, "You must implement #{self.class}##{__method__}"
   end
 
+  # authorize checked the project in the URL. The template may belong to another one, where the user needs the
+  # same permission.
+  def template_allowed?(template, action = action_name)
+    template.project_id == @project.id ||
+      User.current.allowed_to?({ controller: controller_name, action: action }, template.project)
+  end
+
   def find_user
     @user = User.current
   end

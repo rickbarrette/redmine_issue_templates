@@ -40,7 +40,10 @@ class IssueTemplatesController < ApplicationController
 
   def new
     if params[:copy_from].present?
-      @issue_template = IssueTemplate.find(params[:copy_from]).dup
+      source = IssueTemplate.find_by(id: params[:copy_from])
+      return render_404 unless source && template_allowed?(source, 'show')
+
+      @issue_template = source.dup
       @issue_template.title = @issue_template.copy_title
     else
       # create empty instance
@@ -82,10 +85,12 @@ class IssueTemplatesController < ApplicationController
     issue_template_id = params[:template_id]
     template_type = params[:template_type]
     issue_template = if template_type.present? && template_type == 'global'
-                       GlobalIssueTemplate.find(issue_template_id)
+                       GlobalIssueTemplate.find_by(id: issue_template_id)
                      else
-                       IssueTemplate.find(issue_template_id)
+                       IssueTemplate.find_by(id: issue_template_id)
                      end
+    return render_404 unless issue_template && loadable?(issue_template)
+
     rendered_json = builtin_fields_enabled? ? issue_template.template_json : issue_template.template_json(except: 'builtin_fields_json')
 
     render plain: rendered_json
@@ -157,12 +162,36 @@ class IssueTemplatesController < ApplicationController
 
   def find_object
     @issue_template = IssueTemplate.find(params[:id])
+    return render_404 unless template_allowed?(@issue_template)
+
     @project = @issue_template.project
   rescue ActiveRecord::RecordNotFound
     render_404
   end
 
+  # load has no project to authorize: the template itself says who may use it
+  def loadable?(template)
+    return template.loadable?(User.current) if template.is_a?(IssueTemplate)
+
+    template.loadable?(User.current, all_projects: apply_all_projects?)
+  end
+
+  # The issue form can be for another project than the page's. Its templates are listed only with permission there.
+  def switch_to_issue_project
+    return true if params[:issue_project_id].blank?
+
+    project = Project.find(params[:issue_project_id])
+    return false unless project == @project || User.current.allowed_to?(:show_issue_templates, project)
+
+    @project = project
+  end
+
   def find_templates
+    unless switch_to_issue_project
+      @issue_templates = @inherit_templates = @global_templates = []
+      return
+    end
+
     @issue_templates = issue_templates
     @inherit_templates = inherit_templates
     @global_templates = global_templates(@tracker.id)
@@ -203,9 +232,6 @@ class IssueTemplatesController < ApplicationController
   end
 
   def issue_templates
-    if params[:issue_project_id]
-      @project = Project.find(params[:issue_project_id])
-    end
     IssueTemplate.get_templates_for_project_tracker(@project.id, @tracker.id)
   end
 

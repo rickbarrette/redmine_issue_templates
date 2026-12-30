@@ -66,11 +66,13 @@ class NoteTemplatesController < ApplicationController
     if template_type.present? && template_type == 'global'
       project_id = template_params[:project_id]
       note_template = GlobalNoteTemplate.find(note_template_id)
+      raise ActiveRecord::RecordNotFound unless templates_visible_in?(Project.find_by(id: project_id))
 
       # prevent to load if the template visibility does not match.
       raise ActiveRecord::RecordNotFound unless note_template.loadable?(user_id: User.current.id, project_id: project_id)
     else
       note_template = NoteTemplate.find(note_template_id)
+      raise ActiveRecord::RecordNotFound unless templates_visible_in?(note_template.project)
       # prevent to load if the template visibility does not match.
       raise ActiveRecord::RecordNotFound unless note_template.loadable?(user_id: User.current.id)
     end
@@ -118,8 +120,15 @@ class NoteTemplatesController < ApplicationController
 
   private
 
+  # Without a project (a global template loaded outside one), any project will do
+  def templates_visible_in?(project)
+    User.current.allowed_to?(:show_issue_templates, project, global: project.nil?)
+  end
+
   def find_object
     @note_template = NoteTemplate.find(params[:id])
+    return render_404 unless template_allowed?(@note_template)
+
     @project = @note_template.project
   rescue ActiveRecord::RecordNotFound
     render_404

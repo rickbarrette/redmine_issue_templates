@@ -33,10 +33,20 @@ module IssueTemplatesCommon
   def load_selectable_fields
     tracker_id = params[:tracker_id]
     project_id = params[:project_id]
+    return render_403 unless selectable_fields_allowed?(project_id)
+
     render plain: {} && return if tracker_id.blank?
 
     custom_fields = core_fields_map_by_tracker_id(tracker_id: tracker_id, project_id: project_id).merge(custom_fields_map_by_tracker_id(tracker_id))
     render plain: { custom_fields: custom_fields }.to_json
+  end
+
+  # The fields include the project's members, so only for those editing its templates (admins for global ones)
+  def selectable_fields_allowed?(project_id)
+    return User.current.admin? if project_id.blank?
+
+    project = Project.find_by(id: project_id)
+    project.present? && User.current.allowed_to?(:edit_issue_templates, project)
   end
 
   def orphaned_templates

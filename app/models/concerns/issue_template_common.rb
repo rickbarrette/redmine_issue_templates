@@ -3,6 +3,9 @@
 module IssueTemplateCommon
   extend ActiveSupport::Concern
 
+  # Web addresses only: a javascript: link would run in the session of whoever clicks it
+  RELATED_LINK_FORMAT = %r{\Ahttps?://\S+\z}i
+
   #
   # Common scope both global and project scope template.
   #
@@ -16,7 +19,7 @@ module IssueTemplateCommon
     validates :title, presence: true
     validates :tracker, presence: true
     validates :description, presence: true
-    validates :related_link, format: { with: URI::DEFAULT_PARSER.make_regexp }, allow_blank: true
+    validates :related_link, format: { with: RELATED_LINK_FORMAT }, allow_blank: true
 
     scope :enabled, -> { where(enabled: true) }
     scope :sorted, -> { order(:position) }
@@ -88,8 +91,14 @@ module IssueTemplateCommon
     builtin_fields_json.to_json
   end
 
+  # The related link, or nil when a template saved before the format was checked holds something else
+  def safe_related_link
+    related_link if related_link.to_s.match?(RELATED_LINK_FORMAT)
+  end
+
   def generate_json
     result = attributes
+    result['related_link'] = safe_related_link
     result[:link_title] = link_title.presence || I18n.t(:issue_template_related_link, default: 'Related Link')
     result[:checklist] = checklist
     result.except('checklist_json')
